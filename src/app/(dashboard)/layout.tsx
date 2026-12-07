@@ -7,8 +7,9 @@ export const dynamic = "force-dynamic";
 
 function getSafeDbDiagnosis(err: unknown): { title: string; detail: string } {
   const message = err instanceof Error ? err.message : String(err);
+  const dbUrl = (process.env.DATABASE_URL ?? "").trim();
 
-  if (!process.env.DATABASE_URL) {
+  if (!dbUrl) {
     return {
       title: "Variabel DATABASE_URL Belum Diatur",
       detail:
@@ -16,10 +17,31 @@ function getSafeDbDiagnosis(err: unknown): { title: string; detail: string } {
     };
   }
 
-  if (
-    process.env.DATABASE_URL.includes("localhost") ||
-    process.env.DATABASE_URL.includes("127.0.0.1")
-  ) {
+  if (dbUrl.startsWith('"') || dbUrl.startsWith("'")) {
+    return {
+      title: "DATABASE_URL Mengandung Tanda Kutip",
+      detail:
+        "Hapus tanda kutip di awal/akhir nilai DATABASE_URL pada Vercel Environment Variables (langsung mulai dengan mysql://...), lalu Redeploy.",
+    };
+  }
+
+  if (dbUrl.startsWith("postgres://") || dbUrl.startsWith("postgresql://")) {
+    return {
+      title: "DATABASE_URL Menggunakan PostgreSQL, Bukan MySQL",
+      detail:
+        "Aplikasi SiVentilasi menggunakan Prisma MySQL. Ganti DATABASE_URL dengan URL database MySQL Cloud yang diawali mysql://...",
+    };
+  }
+
+  if (dbUrl.startsWith("jdbc:") || dbUrl.startsWith("mysql ") || !dbUrl.startsWith("mysql://")) {
+    return {
+      title: "Format DATABASE_URL Harus Diawali mysql://",
+      detail:
+        "Nilai DATABASE_URL Anda saat ini tidak diawali mysql:// (misalnya menempelkan perintah CLI mysql, format JDBC, atau tanpa protokol). Gunakan format: mysql://USER:PASSWORD@HOST:PORT/NAMA_DB?sslaccept=strict",
+    };
+  }
+
+  if (dbUrl.includes("localhost") || dbUrl.includes("127.0.0.1")) {
     return {
       title: "DATABASE_URL Masih Mengarah ke localhost",
       detail:

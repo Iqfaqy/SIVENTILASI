@@ -4,20 +4,53 @@ import { prisma } from "@/lib/prisma";
 export const dynamic = "force-dynamic";
 
 function classifyDbError(err: unknown): { code: string; hint: string } {
+  const dbUrl = (process.env.DATABASE_URL ?? "").trim();
+
+  if (!dbUrl) {
+    return {
+      code: "MISSING_DATABASE_URL",
+      hint: "Environment variable DATABASE_URL belum diatur di Vercel.",
+    };
+  }
+  if (dbUrl.startsWith('"') || dbUrl.startsWith("'")) {
+    return {
+      code: "QUOTED_DATABASE_URL",
+      hint: "Hapus tanda kutip di awal/akhir nilai DATABASE_URL pada Vercel Environment Variables.",
+    };
+  }
+  if (dbUrl.startsWith("postgres://") || dbUrl.startsWith("postgresql://")) {
+    return {
+      code: "WRONG_PROTOCOL_POSTGRES",
+      hint: "DATABASE_URL menggunakan PostgreSQL, padahal aplikasi ini menggunakan MySQL (wajib diawali mysql://).",
+    };
+  }
+  if (dbUrl.startsWith("jdbc:")) {
+    return {
+      code: "WRONG_PROTOCOL_JDBC",
+      hint: "Format JDBC tidak didukung Prisma. Gunakan format mysql://USER:PASSWORD@HOST:PORT/NAMA_DB",
+    };
+  }
+  if (dbUrl.startsWith("mysql ")) {
+    return {
+      code: "CLI_COMMAND_NOT_URL",
+      hint: "Anda menempelkan perintah CLI mysql, bukan URL. Gunakan format mysql://USER:PASSWORD@HOST:PORT/NAMA_DB",
+    };
+  }
+  if (!dbUrl.startsWith("mysql://")) {
+    return {
+      code: "INVALID_PROTOCOL",
+      hint: "DATABASE_URL wajib diawali protokol mysql:// (contoh: mysql://USER:PASSWORD@HOST:PORT/siventilasi?sslaccept=strict).",
+    };
+  }
+
   const message = err instanceof Error ? err.message : String(err);
   const codeMatch = message.match(/\bP\d{4}\b/);
   const code = codeMatch ? codeMatch[0] : "DB_ERROR";
 
-  if (!process.env.DATABASE_URL) {
-    return {
-      code: "MISSING_DATABASE_URL",
-      hint: "Environment variable DATABASE_URL belum diatur.",
-    };
-  }
   if (message.includes("P2021") || message.includes("doesn't exist")) {
     return {
       code: "P2021",
-      hint: "Tabel database belum dibuat. Jalankan prisma migrate deploy.",
+      hint: "Tabel database belum dibuat. Jalankan prisma migrate deploy atau redeploy setelah DATABASE_URL benar.",
     };
   }
   if (message.includes("TLS") || message.includes("SSL")) {
@@ -45,13 +78,13 @@ function classifyDbError(err: unknown): { code: string; hint: string } {
 }
 
 export async function GET() {
+  const dbUrl = (process.env.DATABASE_URL ?? "").trim();
   const envStatus = {
-    hasDatabaseUrl: Boolean(process.env.DATABASE_URL),
+    hasDatabaseUrl: Boolean(dbUrl),
+    startsWithMysqlProtocol: dbUrl.startsWith("mysql://"),
     hasAuthSecret: Boolean(process.env.AUTH_SECRET),
     isLocalhostUrl: Boolean(
-      process.env.DATABASE_URL &&
-        (process.env.DATABASE_URL.includes("localhost") ||
-          process.env.DATABASE_URL.includes("127.0.0.1"))
+      dbUrl && (dbUrl.includes("localhost") || dbUrl.includes("127.0.0.1"))
     ),
   };
 
