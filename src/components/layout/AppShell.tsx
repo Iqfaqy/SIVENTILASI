@@ -132,9 +132,9 @@ export function AppShell({
   );
 
   return (
-    <div className="flex min-h-screen bg-surface text-ink">
+    <div className="flex min-h-screen overflow-x-hidden bg-surface text-ink">
       {/* Sidebar Desktop */}
-      <aside className="no-print hidden w-64 shrink-0 border-r border-slate-200 bg-white lg:fixed lg:inset-y-0 lg:flex lg:flex-col">
+      <aside className="no-print hidden w-64 shrink-0 border-r border-slate-200 bg-white lg:fixed lg:inset-y-0 lg:z-40 lg:flex lg:flex-col">
         {sidebarContent}
       </aside>
 
@@ -160,7 +160,7 @@ export function AppShell({
       )}
 
       {/* Main Content Area */}
-      <div className="flex flex-1 flex-col lg:pl-64">
+      <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
         {/* Top Header */}
         <header className="no-print sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur-xs sm:px-6">
           <div className="flex items-center gap-3">

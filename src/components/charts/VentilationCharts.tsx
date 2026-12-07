@@ -84,17 +84,17 @@ export function ConditionPieChart({ data }: { data: ConditionItem[] }) {
   return (
     <div className="h-72 w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <PieChart>
+        <PieChart margin={{ top: 8, right: 16, left: 16, bottom: 8 }}>
           <Pie
             data={data}
             dataKey="jumlah"
             nameKey="name"
             cx="50%"
             cy="46%"
-            innerRadius={55}
-            outerRadius={90}
+            innerRadius={48}
+            outerRadius={80}
             paddingAngle={3}
-            label={({ name, persentase }) => `${name} (${persentase}%)`}
+            label={({ persentase }) => `${persentase}%`}
             labelLine={{ stroke: "#94A3B8" }}
           >
             {data.map((entry, index) => (
