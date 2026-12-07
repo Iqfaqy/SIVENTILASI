@@ -1,0 +1,77 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  PETUGAS
+}
+
+enum VentilationCondition {
+  MEMADAI
+  TERBATAS
+}
+
+enum WindowCondition {
+  SERING_DIBUKA
+  JARANG_DIBUKA
+}
+
+enum AirCondition {
+  TIDAK_PENGAP
+  PENGAP
+}
+
+enum OccupantComplaint {
+  ADA
+  TIDAK_ADA
+}
+
+enum FollowUpStatus {
+  BELUM_DITINDAKLANJUTI
+  DALAM_PROSES
+  SELESAI
+}
+
+model User {
+  id          String       @id @default(cuid())
+  name        String
+  email       String       @unique
+  password    String
+  role        Role         @default(PETUGAS)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  inspections Inspection[]
+
+  @@index([role])
+}
+
+model Inspection {
+  id                   String               @id @default(cuid())
+  houseNumber          String
+  address              String
+  inspectionDate       DateTime
+  ventilationCondition VentilationCondition
+  windowCondition      WindowCondition
+  airCondition         AirCondition
+  occupantComplaint    OccupantComplaint
+  officerNotes         String?              @db.Text
+  followUpStatus       FollowUpStatus       @default(BELUM_DITINDAKLANJUTI)
+  recommendation       String               @db.Text
+  userId               String
+  user                 User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  @@index([houseNumber])
+  @@index([address])
+  @@index([inspectionDate])
+  @@index([ventilationCondition])
+  @@index([followUpStatus])
+  @@index([userId])
+}
