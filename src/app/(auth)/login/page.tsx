@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -165,6 +166,13 @@ export default function LoginPage() {
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
               Masuk ke SiVentilasi
             </button>
+
+            <Link
+              href="/dashboard"
+              className="flex w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+            >
+              Masuk Langsung ke Dashboard (Tanpa Login)
+            </Link>
           </form>
 
           {/* Info Akun Demonstrasi UAS */}

@@ -39,38 +39,70 @@ export async function clearSessionCookie(): Promise<void> {
   cookieStore.delete(SESSION_COOKIE_NAME);
 }
 
-/**
- * Mengambil sesi pengguna aktif dan memverifikasi keberadaan pengguna di database.
- */
-export async function getCurrentUser(): Promise<SessionUser | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  if (!token) return null;
-
-  const decoded = await verifySessionToken(token);
-  if (!decoded) return null;
-
-  const dbUser = await prisma.user.findUnique({
-    where: { id: decoded.id },
+async function getDefaultAccessUser(): Promise<SessionUser> {
+  const adminUser = await prisma.user.findFirst({
+    where: { role: "ADMIN" },
+    orderBy: { createdAt: "asc" },
     select: { id: true, name: true, email: true, role: true },
   });
 
-  if (!dbUser) return null;
+  if (adminUser) {
+    return adminUser;
+  }
 
-  return {
-    id: dbUser.id,
-    name: dbUser.name,
-    email: dbUser.email,
-    role: dbUser.role,
-  };
+  const anyUser = await prisma.user.findFirst({
+    orderBy: { createdAt: "asc" },
+    select: { id: true, name: true, email: true, role: true },
+  });
+
+  if (anyUser) {
+    return anyUser;
+  }
+
+  // Jika tabel User masih kosong, buat akun default agar relasi foreign key tetap valid.
+  const fallbackPassword = await hashPassword("Admin123!");
+  const created = await prisma.user.create({
+    data: {
+      name: "Administrator SiVentilasi",
+      email: "admin@siventilasi.id",
+      password: fallbackPassword,
+      role: "ADMIN",
+    },
+    select: { id: true, name: true, email: true, role: true },
+  });
+
+  return created;
+}
+
+/**
+ * Mengambil sesi pengguna aktif. Jika belum login, otomatis menggunakan akses default
+ * agar aplikasi dapat langsung digunakan tanpa halaman login wajib.
+ */
+export async function getCurrentUser(): Promise<SessionUser> {
+  try {
+    const cookieStore = await cookies();
+    const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+    if (token) {
+      const decoded = await verifySessionToken(token);
+      if (decoded) {
+        const dbUser = await prisma.user.findUnique({
+          where: { id: decoded.id },
+          select: { id: true, name: true, email: true, role: true },
+        });
+        if (dbUser) {
+          return dbUser;
+        }
+      }
+    }
+  } catch {
+    // Abaikan error token/cookie dan lanjutkan ke akses default
+  }
+
+  return getDefaultAccessUser();
 }
 
 export async function requireAuth(): Promise<SessionUser> {
-  const user = await getCurrentUser();
-  if (!user) {
-    throw new Error("UNAUTHORIZED");
-  }
-  return user;
+  return getCurrentUser();
 }
 
 export async function requireAdmin(): Promise<SessionUser> {
