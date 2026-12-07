@@ -137,8 +137,45 @@ Buka browser dan akses: `http://localhost:3000`
 │   ├── types/               # Definisi tipe TypeScript
 │   └── middleware.ts        # Proteksi route sesi pengguna
 ├── .env.example             # Contoh konfigurasi environment tanpa kredensial asli
+├── vercel.json              # Konfigurasi deployment Vercel (framework & region sin1)
 └── package.json
 ```
+
+---
+
+## Panduan Deploy ke Vercel
+
+Karena server Vercel berjalan di cloud (bukan di laptop lokal), database `localhost:3306` tidak dapat diakses oleh Vercel. Gunakan **Cloud MySQL** yang dapat diakses publik sebelum melakukan deploy.
+
+### 1. Siapkan Database MySQL Cloud
+Buat instance MySQL gratis/cloud di salah satu layanan berikut:
+- **TiDB Cloud Serverless** (kompatibel MySQL, tersedia paket gratis)
+- **Aiven for MySQL** (tersedia paket gratis)
+- **Railway MySQL** / **AWS RDS** / **Clever Cloud**
+
+Salin **Connection String** MySQL Anda, misalnya:
+```text
+mysql://USER:PASSWORD@HOST:PORT/siventilasi?sslaccept=strict
+```
+
+### 2. Jalankan Migrasi & Seed ke Database Cloud
+Dari komputer Anda (sekali saja sebelum/sesudah deploy), arahkan `DATABASE_URL` ke database cloud tersebut lalu jalankan:
+
+```bash
+# PowerShell (Windows)
+$env:DATABASE_URL="mysql://USER:PASSWORD@HOST:PORT/siventilasi?sslaccept=strict"
+npx prisma migrate deploy
+npm run db:seed
+```
+
+### 3. Deploy ke Vercel
+1. Push repository ke GitHub (`git push origin main`).
+2. Buka [vercel.com](https://vercel.com) → **Add New Project** → pilih repository **SIVENTILASI**.
+3. Pada bagian **Environment Variables**, tambahkan:
+   - `DATABASE_URL`: connection string MySQL cloud Anda.
+   - `AUTH_SECRET`: string acak minimal 32 karakter (contoh generate via terminal: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`).
+4. Klik **Deploy**. Vercel akan otomatis menjalankan `npm install` (`postinstall` menjalankan `prisma generate`) dan `npm run build` (`prisma generate && next build`).
+5. Setelah selesai, cek koneksi database melalui `https://<domain-vercel-anda>/api/health` (harus mengembalikan `{"status":"ok","database":"connected"}`), lalu login di `/login`.
 
 ---
 
@@ -151,4 +188,6 @@ Buka browser dan akses: `http://localhost:3000`
 3. **`Authentication failed against database server`**
    - Periksa kembali username dan password pada `DATABASE_URL` di file `.env`.
 4. **`Konfigurasi AUTH_SECRET belum diatur`**
-   - Pastikan `AUTH_SECRET` di file `.env` terisi minimal 16 karakter (disarankan 32+ karakter acak).
+   - Pastikan `AUTH_SECRET` di file `.env` (atau Environment Variables di Vercel) terisi minimal 16 karakter (disarankan 32+ karakter acak).
+5. **Error SSL atau Koneksi MySQL saat Deploy di Vercel**
+   - Pastikan `DATABASE_URL` menggunakan host publik (bukan `localhost`/`127.0.0.1`), firewall database mengizinkan akses publik, dan sertakan parameter SSL sesuai penyedia cloud (`?sslaccept=strict`).
